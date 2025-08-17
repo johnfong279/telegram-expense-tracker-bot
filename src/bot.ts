@@ -57,6 +57,7 @@ async function forwardToExternalWebhook(ctx: BotContext, messageType: 'image' | 
     },
     date: ctx.message?.date || Math.floor(Date.now() / 1000),
     text: ctx.message && 'text' in ctx.message ? ctx.message.text : undefined,
+    caption: ctx.message && 'caption' in ctx.message ? ctx.message.caption : undefined,
     photo: ctx.message && 'photo' in ctx.message ? ctx.message.photo?.map(p => ({ file_id: p.file_id, file_size: p.file_size })) : undefined,
     additional_data: additionalData
   };
@@ -143,14 +144,22 @@ bot.on('photo', async (ctx) => {
 
     const fileUrl = `https://api.telegram.org/file/bot${BOT_TOKEN}/${file.file_path}`;
     
-    // Forward image data to external webhook
+    // Get caption text if present
+    const caption = ctx.message.caption || '';
+    
+    // Forward image data to external webhook, including caption if present
     await forwardToExternalWebhook(ctx, 'image', {
       file_id: photo.file_id,
       file_url: fileUrl,
-      file_size: photo.file_size
+      file_size: photo.file_size,
+      caption: caption
     });
     
-    return ctx.reply('✅ Receipt received. I\'ll process it later.', mainKeyboard);
+    const replyMessage = caption 
+      ? `✅ Receipt received with message: "${caption}". I'll process it later.`
+      : '✅ Receipt received. I\'ll process it later.';
+    
+    return ctx.reply(replyMessage, mainKeyboard);
   } catch (error) {
     console.error('Error processing receipt:', error);
     return ctx.reply('❌ Error processing receipt. Please try again.');
